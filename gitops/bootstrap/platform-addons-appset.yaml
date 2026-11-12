@@ -1,0 +1,178 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: platform-addons-matrix
+  namespace: argocd
+spec:
+  generators:
+    - matrix:
+        generators:
+          - clusters:
+              selector:
+                matchLabels:
+                  idp.platform.io/role: workload
+          - list:
+              elements:
+                - addon: kyverno
+                  namespace: kyverno
+                  repo: https://kyverno.github.io/kyverno/
+                  chart: kyverno
+                  version: "3.2.6"
+                  wave: "-2"
+                  valuesPath: "gitops/platform-addons/kyverno/values.yaml"
+                - addon: prometheus
+                  namespace: monitoring
+                  repo: https://prometheus-community.github.io/helm-charts
+                  chart: kube-prometheus-stack
+                  version: "61.3.2"
+                  wave: "-1"
+                  valuesPath: "gitops/platform-addons/prometheus/values.yaml"
+                - addon: argo-rollouts
+                  namespace: argo-rollouts
+                  repo: https://argoproj.github.io/argo-helm
+                  chart: argo-rollouts
+                  version: "2.37.3"
+                  wave: "0"
+                  valuesPath: "gitops/platform-addons/argo-rollouts/values.yaml"
+  template:
+    metadata:
+      name: "{{name}}-{{addon}}"
+      annotations:
+        argocd.argoproj.io/sync-wave: "{{wave}}"
+    spec:
+      project: default
+      sources:
+        - repoURL: "{{repo}}"
+          chart: "{{chart}}"
+          targetRevision: "{{version}}"
+          helm:
+            releaseName: "{{addon}}"
+            valueFiles:
+              - $values/{{valuesPath}}
+        - repoURL: https://github.com/Harshabobbiti626/GitOps-Driven-Internal-Developer-Platform-IDP.git
+          targetRevision: main
+          ref: values
+      destination:
+        server: "{{server}}"
+        namespace: "{{namespace}}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mgmt-kyverno
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  project: default
+  sources:
+    - repoURL: https://kyverno.github.io/kyverno/
+      chart: kyverno
+      targetRevision: "3.2.6"
+      helm:
+        releaseName: kyverno
+        valueFiles:
+          - $values/gitops/platform-addons/kyverno/values.yaml
+    - repoURL: https://github.com/Harshabobbiti626/GitOps-Driven-Internal-Developer-Platform-IDP.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kyverno
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mgmt-kyverno-policies
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Harshabobbiti626/GitOps-Driven-Internal-Developer-Platform-IDP.git
+    targetRevision: main
+    path: gitops/platform-addons/kyverno-policies/mgmt
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kyverno
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: platform-workload-kyverno-policies
+  namespace: argocd
+spec:
+  generators:
+    - clusters:
+        selector:
+          matchLabels:
+            idp.platform.io/role: workload
+  template:
+    metadata:
+      name: "{{name}}-kyverno-policies"
+      annotations:
+        argocd.argoproj.io/sync-wave: "-1"
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/Harshabobbiti626/GitOps-Driven-Internal-Developer-Platform-IDP.git
+        targetRevision: main
+        path: gitops/platform-addons/kyverno-policies/workload
+      destination:
+        server: "{{server}}"
+        namespace: kyverno
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: platform-networking-manifests
+  namespace: argocd
+spec:
+  generators:
+    - clusters:
+        selector:
+          matchLabels:
+            idp.platform.io/role: workload
+  template:
+    metadata:
+      name: "{{name}}-gateway-and-policies"
+      annotations:
+        argocd.argoproj.io/sync-wave: "1"
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/Harshabobbiti626/GitOps-Driven-Internal-Developer-Platform-IDP.git
+        targetRevision: main
+        path: gitops/platform-addons/gateway-api
+      destination:
+        server: "{{server}}"
+        namespace: gateway-system
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

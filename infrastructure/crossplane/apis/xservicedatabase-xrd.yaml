@@ -1,0 +1,76 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: CompositeResourceDefinition
+metadata:
+  name: xservicedatabases.platform.idp.io
+spec:
+  group: platform.idp.io
+  names:
+    kind: XServiceDatabase
+    plural: xservicedatabases
+  claimNames:
+    kind: ServiceDatabase
+    plural: servicedatabases
+  connectionSecretKeys:
+    - endpoint
+    - address
+    - port
+    - database_name
+    - username
+    - password
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required:
+                - parameters
+              properties:
+                parameters:
+                  type: object
+                  required:
+                    - serviceName
+                    - environment
+                    - allowedCidrBlocks
+                  properties:
+                    serviceName:
+                      type: string
+                      pattern: '^[a-z][a-z0-9-]{2,30}$'
+                    environment:
+                      type: string
+                      enum: ["staging", "production"]
+                    vpcId:
+                      type: string
+                      default: ""
+                    isolatedSubnetIds:
+                      type: array
+                      items:
+                        type: string
+                      default: []
+                    allowedCidrBlocks:
+                      type: array
+                      minItems: 1
+                      items:
+                        type: string
+                    sizeTier:
+                      type: string
+                      enum: ["small", "medium", "large"]
+                      default: "small"
+                    storageGb:
+                      type: integer
+                      minimum: 20
+                      maximum: 1000
+                      default: 50
+                    deletionProtection:
+                      type: boolean
+                      default: true
+            status:
+              type: object
+              properties:
+                endpoint:
+                  type: string
+

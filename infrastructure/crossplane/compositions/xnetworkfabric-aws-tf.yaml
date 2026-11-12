@@ -1,0 +1,80 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: xnetworkfabric-aws-tf
+  labels:
+    provider: aws
+    engine: terraform
+spec:
+  compositeTypeRef:
+    apiVersion: platform.idp.io/v1alpha1
+    kind: XNetworkFabric
+  mode: Pipeline
+  pipeline:
+    - step: patch-and-transform
+      functionRef:
+        name: function-patch-and-transform
+      input:
+        apiVersion: pt.fn.crossplane.io/v1beta1
+        kind: Resources
+        resources:
+          - name: vpc-fabric-workspace
+            base:
+              apiVersion: tf.upbound.io/v1beta1
+              kind: Workspace
+              spec:
+                providerConfigRef:
+                  name: aws-terraform-default
+                forProvider:
+                  source: Remote
+                  module: git::https://github.com/Harshabobbiti626/GitOps-Driven-Internal-Developer-Platform-IDP.git//infrastructure/terraform-modules/vpc-fabric?ref=main
+                  vars:
+                    - key: name
+                      value: ""
+                    - key: environment
+                      value: ""
+                    - key: vpc_cidr
+                      value: ""
+                    - key: cluster_name
+                      value: ""
+                    - key: enable_flow_logs
+                      value: "true"
+                  varFiles: []
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: metadata.name
+                toFieldPath: spec.forProvider.vars[0].value
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.parameters.environment
+                toFieldPath: spec.forProvider.vars[1].value
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.parameters.vpcCidr
+                toFieldPath: spec.forProvider.vars[2].value
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.parameters.clusterName
+                toFieldPath: spec.forProvider.vars[3].value
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.parameters.enableFlowLogs
+                toFieldPath: spec.forProvider.vars[4].value
+                transforms:
+                  - type: convert
+                    convert:
+                      toType: string
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.parameters.availabilityZones
+                toFieldPath: spec.forProvider.varmap.availability_zones
+              - type: ToCompositeFieldPath
+                fromFieldPath: status.atProvider.outputs.vpc_id
+                toFieldPath: status.vpcId
+            connectionDetails:
+              - fromFieldPath: status.atProvider.outputs.vpc_id
+                name: vpc_id
+              - fromFieldPath: status.atProvider.outputs.vpc_cidr
+                name: vpc_cidr
+              - fromFieldPath: status.atProvider.outputs.public_subnet_ids
+                name: public_subnet_ids
+              - fromFieldPath: status.atProvider.outputs.private_subnet_ids
+                name: private_subnet_ids
+              - fromFieldPath: status.atProvider.outputs.isolated_db_subnet_ids
+                name: isolated_db_subnet_ids
+

@@ -1,0 +1,47 @@
+# Cilium eBPF CNI Values (Production + Local KinD eBPF Parity)
+kubeProxyReplacement: true
+
+# Note: In KinD, scripts/kind-up.sh injects k8sServiceHost & k8sServicePort dynamically
+bpf:
+  masquerade: true
+  hostLegacyRouting: false
+
+ipam:
+  mode: kubernetes
+
+gatewayAPI:
+  enabled: true
+
+encryption:
+  enabled: true
+  type: wireguard
+
+hubble:
+  enabled: true
+  relay:
+    enabled: true
+  ui:
+    enabled: true
+  metrics:
+    enabled:
+      - dns:query;ignoreAAAA
+      - drop
+      - tcp
+      - flow
+      - icmp
+      - httpV2:exemplars=true;labelsContext=source_ip,source_namespace,source_workload,destination_ip,destination_namespace,destination_workload,traffic_direction
+    serviceMonitor:
+      enabled: true
+      labels:
+        release: prometheus
+
+prometheus:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    labels:
+      release: prometheus
+
+operator:
+  replicas: 1
+

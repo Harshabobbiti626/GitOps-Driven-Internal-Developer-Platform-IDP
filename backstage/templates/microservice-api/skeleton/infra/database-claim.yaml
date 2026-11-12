@@ -1,0 +1,18 @@
+{%- if values.provisionDatabase %}
+apiVersion: platform.idp.io/v1alpha1
+kind: ServiceDatabase
+metadata:
+  name: ${{ values.serviceName }}-prod-db
+  namespace: ${{ values.namespace }}
+spec:
+  parameters:
+    serviceName: ${{ values.serviceName }}
+    environment: production
+    allowedCidrBlocks:
+      - 10.30.0.0/16
+    sizeTier: ${{ values.databaseSizeTier }}
+    storageGb: 50
+    deletionProtection: true
+  writeConnectionSecretToRef:
+    name: ${{ values.serviceName }}-db-conn
+{%- endif %}

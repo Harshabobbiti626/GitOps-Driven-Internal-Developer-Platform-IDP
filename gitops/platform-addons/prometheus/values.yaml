@@ -1,0 +1,22 @@
+# kube-prometheus-stack Helm Values for App SLIs + Cilium Hubble Network Telemetry
+prometheus:
+  prometheusSpec:
+    retention: 15d
+    serviceMonitorSelectorNilUsesHelmValues: false
+    serviceMonitorSelector:
+      matchLabels:
+        release: prometheus
+    podMonitorSelectorNilUsesHelmValues: false
+    scrapeInterval: 15s
+
+grafana:
+  enabled: true
+  defaultDashboardsEnabled: true
+  sidecar:
+    dashboards:
+      enabled: true
+      searchNamespace: ALL
+
+alertmanager:
+  enabled: true
+

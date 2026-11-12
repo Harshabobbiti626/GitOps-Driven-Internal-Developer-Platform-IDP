@@ -1,0 +1,103 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: xservicedatabase-aws-tf
+  labels:
+    provider: aws
+    engine: terraform
+spec:
+  compositeTypeRef:
+    apiVersion: platform.idp.io/v1alpha1
+    kind: XServiceDatabase
+  mode: Pipeline
+  pipeline:
+    - step: patch-and-transform
+      functionRef:
+        name: function-patch-and-transform
+      input:
+        apiVersion: pt.fn.crossplane.io/v1beta1
+        kind: Resources
+        resources:
+          - name: private-rds-workspace
+            base:
+              apiVersion: tf.upbound.io/v1beta1
+              kind: Workspace
+              spec:
+                providerConfigRef:
+                  name: aws-terraform-default
+                forProvider:
+                  source: Remote
+                  module: git::https://github.com/Harshabobbiti626/GitOps-Driven-Internal-Developer-Platform-IDP.git//infrastructure/terraform-modules/private-rds?ref=main
+                  vars:
+                    - key: service_name
+                      value: ""
+                    - key: environment
+                      value: ""
+                    - key: vpc_id
+                      value: ""
+                    - key: instance_class
+                      value: "db.t4g.small"
+                    - key: allocated_storage_gb
+                      value: "50"
+                    - key: deletion_protection
+                      value: "true"
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.parameters.serviceName
+                toFieldPath: spec.forProvider.vars[0].value
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.parameters.environment
+                toFieldPath: spec.forProvider.vars[1].value
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.parameters.vpcId
+                toFieldPath: spec.forProvider.vars[2].value
+                policy:
+                  fromFieldPath: Optional
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.parameters.sizeTier
+                toFieldPath: spec.forProvider.vars[3].value
+                transforms:
+                  - type: map
+                    map:
+                      small: db.t4g.small
+                      medium: db.t4g.medium
+                      large: db.r6g.large
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.parameters.storageGb
+                toFieldPath: spec.forProvider.vars[4].value
+                transforms:
+                  - type: convert
+                    convert:
+                      toType: string
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.parameters.deletionProtection
+                toFieldPath: spec.forProvider.vars[5].value
+                transforms:
+                  - type: convert
+                    convert:
+                      toType: string
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.parameters.isolatedSubnetIds
+                toFieldPath: spec.forProvider.varmap.isolated_subnet_ids
+                policy:
+                  fromFieldPath: Optional
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.parameters.allowedCidrBlocks
+                toFieldPath: spec.forProvider.varmap.allowed_cidr_blocks
+              - type: ToCompositeFieldPath
+                fromFieldPath: status.atProvider.outputs.endpoint
+                toFieldPath: status.endpoint
+            connectionDetails:
+              - fromFieldPath: status.atProvider.outputs.endpoint
+                name: endpoint
+              - fromFieldPath: status.atProvider.outputs.address
+                name: address
+              - fromFieldPath: status.atProvider.outputs.port
+                name: port
+              - fromFieldPath: status.atProvider.outputs.database_name
+                name: database_name
+              - fromFieldPath: status.atProvider.outputs.username
+                name: username
+              - fromFieldPath: status.atProvider.outputs.password
+                name: password
+

@@ -1,0 +1,63 @@
+app:
+  title: Platform Engineering IDP
+  baseUrl: http://localhost:3000
+
+organization:
+  name: Platform Networking & Core Infra
+
+backend:
+  baseUrl: http://localhost:7007
+  listen:
+    port: 7007
+  cors:
+    origin: http://localhost:3000
+    methods: [GET, HEAD, PATCH, POST, PUT, DELETE]
+    credentials: true
+  database:
+    client: better-sqlite3
+    connection: ":memory:"
+
+integrations:
+  github:
+    - host: github.com
+      token: ${GITHUB_TOKEN}
+
+auth:
+  environment: development
+  providers:
+    guest: {}
+
+argocd:
+  appLocatorMethods:
+    - type: "config"
+      instances:
+        - name: idp-mgmt
+          url: https://argocd.mgmt.idp.local
+          token: ${ARGOCD_AUTH_TOKEN}
+
+kubernetes:
+  serviceLocatorMethod:
+    type: multiTenant
+  clusterLocatorMethods:
+    - type: config
+      clusters:
+        - name: idp-staging
+          url: https://staging-api.idp.local:6443
+          authProvider: serviceAccount
+          skipTLSVerify: true
+        - name: idp-production
+          url: https://prod-api.idp.local:6443
+          authProvider: serviceAccount
+          skipTLSVerify: true
+
+catalog:
+  rules:
+    - allow: [Component, System, API, Resource, Location, Domain, Group, User, Template]
+  locations:
+    - type: file
+      target: ./catalog/catalog-info.yaml
+    - type: file
+      target: ./templates/microservice-api/template.yaml
+      rules:
+        - allow: [Template]
+

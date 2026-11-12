@@ -1,0 +1,171 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: production-go-microservice
+  title: Production Go Microservice (Golden Path + Zero-Trust Networking)
+  description: >-
+    1-click scaffolding for a Go microservice complete with Crossplane Private RDS claim,
+    Cilium L3/L4/L7 Zero-Trust NetworkPolicy, Gateway API HTTPRoute, and Argo Rollouts
+    Prometheus+Hubble canary gates.
+  tags:
+    - golden-path
+    - go
+    - networking
+    - crossplane
+    - argo-rollouts
+spec:
+  owner: group:platform-netops
+  type: service
+
+  parameters:
+    - title: 1. Service Identity & Ownership
+      required:
+        - serviceName
+        - owner
+        - description
+      properties:
+        serviceName:
+          title: Service Name
+          type: string
+          pattern: "^[a-z][a-z0-9-]{2,28}$"
+          description: Lowercase DNS-safe service identifier (e.g. billing-gateway)
+          ui:autofocus: true
+        description:
+          title: Description
+          type: string
+        owner:
+          title: Owning Team
+          type: string
+          ui:field: OwnerPicker
+          ui:options:
+            catalogFilter:
+              kind: Group
+        namespace:
+          title: Target Kubernetes Namespace
+          type: string
+          default: payments
+
+    - title: 2. Networking & Zero-Trust Exposure Tier
+      required:
+        - exposureTier
+      properties:
+        exposureTier:
+          title: Network Exposure Tier
+          type: string
+          default: edge-public
+          enum:
+            - edge-public
+            - internal-mesh
+          enumNames:
+            - "Edge Public (Attached to Platform Gateway API + TLS)"
+            - "Internal Mesh Only (Zero North-South Ingress)"
+        hostnamePrefix:
+          title: Hostname Subdomain (if Edge Public)
+          type: string
+          default: service
+        pathPrefix:
+          title: HTTP Route Path Prefix
+          type: string
+          default: /api/v1
+        allowedEgressFQDNs:
+          title: Approved External Egress FQDNs (Cilium L7 DNS Allowlist)
+          type: array
+          items:
+            type: string
+          default: []
+
+    - title: 3. Cloud Infrastructure Claim (Crossplane + Terraform)
+      properties:
+        provisionDatabase:
+          title: Provision Private PostgreSQL RDS via Crossplane
+          type: boolean
+          default: true
+        databaseSizeTier:
+          title: Database Size Tier
+          type: string
+          default: small
+          enum: ["small", "medium", "large"]
+
+    - title: 4. Progressive Delivery SLO Gates (Argo Rollouts)
+      properties:
+        successRateThreshold:
+          title: Minimum HTTP Non-5xx Success Rate
+          type: string
+          default: "0.995"
+        p99LatencyMsThreshold:
+          title: Maximum p99 Tail Latency (ms)
+          type: string
+          default: "250"
+
+    - title: 5. Target Git Repository
+      required:
+        - repoUrl
+      properties:
+        repoUrl:
+          title: Repository Location
+          type: string
+          ui:field: RepoUrlPicker
+          ui:options:
+            allowedHosts:
+              - github.com
+
+  steps:
+    - id: fetch-skeleton
+      name: Render Golden Path Skeleton
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          serviceName: ${{ parameters.serviceName }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          namespace: ${{ parameters.namespace }}
+          exposureTier: ${{ parameters.exposureTier }}
+          hostnamePrefix: ${{ parameters.hostnamePrefix }}
+          pathPrefix: ${{ parameters.pathPrefix }}
+          allowedEgressFQDNs: ${{ parameters.allowedEgressFQDNs }}
+          provisionDatabase: ${{ parameters.provisionDatabase }}
+          databaseSizeTier: ${{ parameters.databaseSizeTier }}
+          successRateThreshold: ${{ parameters.successRateThreshold }}
+          p99LatencyMsThreshold: ${{ parameters.p99LatencyMsThreshold }}
+
+    - id: publish-repo
+      name: Publish Microservice Repository
+      action: publish:github
+      input:
+        allowedHosts: ["github.com"]
+        description: ${{ parameters.description }}
+        repoUrl: ${{ parameters.repoUrl }}
+        defaultBranch: main
+
+    - id: open-gitops-pr
+      name: Open GitOps Environment Pull Request
+      action: publish:github:pull-request
+      input:
+        repoUrl: github.com?owner=Harshabobbiti626&repo=GitOps-Driven-Internal-Developer-Platform-IDP
+        branchName: "feat/onboard-${{ parameters.serviceName }}"
+        title: "feat(idp): onboard ${{ parameters.serviceName }} across staging & production"
+        description: >-
+          Generated automatically by Backstage Golden Path Scaffolder.
+          Writes service.json, staging.yaml, and production.yaml under
+          gitops/environments/services/ so ArgoCD ApplicationSets auto-deploy it.
+        sourcePath: gitops-onboarding
+        targetPath: "gitops/environments/services/${{ parameters.serviceName }}"
+
+    - id: register-catalog
+      name: Register in Backstage Catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps['publish-repo'].output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  output:
+    links:
+      - title: Microservice Repository
+        url: ${{ steps['publish-repo'].output.remoteUrl }}
+      - title: GitOps Onboarding PR
+        url: ${{ steps['open-gitops-pr'].output.remoteUrl }}
+      - title: Open in Backstage Catalog
+        icon: catalog
+        entityRef: ${{ steps['register-catalog'].output.entityRef }}
+

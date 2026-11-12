@@ -1,0 +1,27 @@
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-terraform
+spec:
+  package: xpkg.upbound.io/upbound/provider-terraform:v0.19.0
+  runtimeConfigRef:
+    name: terraform-runtime-config
+---
+apiVersion: pkg.crossplane.io/v1beta1
+kind: DeploymentRuntimeConfig
+metadata:
+  name: terraform-runtime-config
+spec:
+  serviceAccountTemplate:
+    metadata:
+      annotations:
+        # In production AWS EKS, bind IAM Role for Service Accounts (IRSA)
+        eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/crossplane-tf-admin
+---
+apiVersion: pkg.crossplane.io/v1beta1
+kind: Function
+metadata:
+  name: function-patch-and-transform
+spec:
+  package: xpkg.upbound.io/crossplane-contrib/function-patch-and-transform:v0.7.0
+

@@ -1,0 +1,6 @@
+{
+  "serviceName": "payments-edge",
+  "namespace": "payments",
+  "owner": "platform-netops"
+}
+

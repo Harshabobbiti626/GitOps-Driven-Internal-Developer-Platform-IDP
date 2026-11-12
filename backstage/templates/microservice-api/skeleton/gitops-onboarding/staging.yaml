@@ -1,0 +1,26 @@
+replicaCount: 2
+
+image:
+  repository: ghcr.io/platform-idp/${{ values.serviceName }}
+  tag: "1.0.0"
+
+networking:
+  exposureTier: ${{ values.exposureTier }}
+  gateway:
+    name: platform-gateway
+    namespace: gateway-system
+    hostnames:
+      - ${{ values.hostnamePrefix }}.staging.idp.local
+    pathPrefix: ${{ values.pathPrefix }}
+    enableCanaryHeaderRouting: true
+  zeroTrust:
+    enabled: true
+    allowedEgressFQDNs: ${{ values.allowedEgressFQDNs | dump }}
+
+rollout:
+  enabled: true
+  analysis:
+    enabled: true
+    successRateThreshold: "${{ values.successRateThreshold }}"
+    p99LatencyMsThreshold: "${{ values.p99LatencyMsThreshold }}"
+

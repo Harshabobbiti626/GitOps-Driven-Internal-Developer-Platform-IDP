@@ -1,0 +1,48 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: golden-services-workloads
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - clusters:
+              selector:
+                matchLabels:
+                  idp.platform.io/role: workload
+          - git:
+              repoURL: https://github.com/Harshabobbiti626/GitOps-Driven-Internal-Developer-Platform-IDP.git
+              revision: main
+              files:
+                - path: "gitops/environments/services/*/service.json"
+  template:
+    metadata:
+      name: "{{.metadata.labels.env}}-{{.serviceName}}"
+      annotations:
+        argocd.argoproj.io/sync-wave: "3"
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/Harshabobbiti626/GitOps-Driven-Internal-Developer-Platform-IDP.git
+        targetRevision: main
+        path: charts/golden-service
+        helm:
+          releaseName: "{{.serviceName}}"
+          valueFiles:
+            - ../../gitops/environments/services/{{.serviceName}}/{{.metadata.labels.env}}.yaml
+      destination:
+        server: "{{.server}}"
+        namespace: "{{.namespace}}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        managedNamespaceMetadata:
+          labels:
+            # Required by Gateway allowedRoutes selector in gateway-system
+            shared-gateway-access: "true"
+        syncOptions:
+          - CreateNamespace=true

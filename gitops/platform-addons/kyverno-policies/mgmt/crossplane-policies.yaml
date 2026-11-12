@@ -1,0 +1,30 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-production-db-deletion-protection
+  annotations:
+    policies.kyverno.io/title: Enforce Production Database Deletion Protection
+    policies.kyverno.io/category: Crossplane Safety
+    policies.kyverno.io/severity: critical
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: enforce-deletion-protection-prod
+      match:
+        any:
+          - resources:
+              kinds:
+                - ServiceDatabase
+      preconditions:
+        all:
+          - key: "{{ request.object.spec.parameters.environment || '' }}"
+            operator: Equals
+            value: production
+      validate:
+        message: "Production ServiceDatabase claims MUST set spec.parameters.deletionProtection: true."
+        pattern:
+          spec:
+            parameters:
+              deletionProtection: true
+

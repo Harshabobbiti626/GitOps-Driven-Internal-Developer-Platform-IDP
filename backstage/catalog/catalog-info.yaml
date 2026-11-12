@@ -1,0 +1,46 @@
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: platform-netops
+  description: Core Networking & Internal Developer Platform Team
+spec:
+  type: team
+  children: []
+---
+apiVersion: backstage.io/v1alpha1
+kind: Domain
+metadata:
+  name: core-networking-platform
+  description: Programmable eBPF, Gateway API, Crossplane VPC Fabric, and Progressive Delivery Platform
+spec:
+  owner: platform-netops
+---
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: payments-platform
+  description: Mission-critical payments edge services with strict Zero-Trust and Canary SLO gates
+spec:
+  owner: platform-netops
+  domain: core-networking-platform
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: payments-edge
+  description: Edge payments quoting API running on Cilium eBPF + Gateway API + Argo Rollouts
+  annotations:
+    argocd/app-name: staging-payments-edge
+    backstage.io/kubernetes-id: payments-edge
+    prometheus.io/rule: sum(rate(http_requests_total{app="payments-edge"}[5m]))
+  tags:
+    - go
+    - cilium-zero-trust
+    - gateway-api
+    - argo-rollouts
+spec:
+  type: service
+  lifecycle: production
+  owner: platform-netops
+  system: payments-platform
+

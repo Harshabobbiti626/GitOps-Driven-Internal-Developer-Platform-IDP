@@ -1,0 +1,50 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: crossplane-control-plane
+  namespace: argocd
+spec:
+  generators:
+    - list:
+        elements:
+          - component: apis
+            path: infrastructure/crossplane/apis
+            wave: "-1"
+            namespace: crossplane-system
+          - component: providers
+            path: infrastructure/crossplane/providers
+            wave: "0"
+            namespace: crossplane-system
+          - component: compositions
+            path: infrastructure/crossplane/compositions
+            wave: "1"
+            namespace: crossplane-system
+          - component: staging-claims
+            path: infrastructure/crossplane/claims/staging
+            wave: "2"
+            namespace: platform-infra
+          - component: production-claims
+            path: infrastructure/crossplane/claims/production
+            wave: "2"
+            namespace: platform-infra
+  template:
+    metadata:
+      name: "crossplane-{{component}}"
+      annotations:
+        argocd.argoproj.io/sync-wave: "{{wave}}"
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/Harshabobbiti626/GitOps-Driven-Internal-Developer-Platform-IDP.git
+        targetRevision: main
+        path: "{{path}}"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "{{namespace}}"
+      syncPolicy:
+        automated:
+          prune: false # Guard against accidental deletion of cloud infrastructure
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+

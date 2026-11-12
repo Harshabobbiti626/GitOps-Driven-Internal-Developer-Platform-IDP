@@ -1,0 +1,25 @@
+{{- if .Values.observability.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "golden-service.fullname" . }}
+  labels:
+    {{- include "golden-service.labels" . | nindent 4 }}
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      {{- include "golden-service.selectorLabels" . | nindent 6 }}
+      platform.idp.io/metrics-target: "true"
+  endpoints:
+    - port: metrics
+      path: {{ .Values.service.metricsPath }}
+      interval: {{ .Values.observability.serviceMonitor.interval }}
+      scrapeTimeout: {{ .Values.observability.serviceMonitor.scrapeTimeout }}
+      honorLabels: true
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_label_role]
+          targetLabel: role
+        - sourceLabels: [__meta_kubernetes_pod_label_app]
+          targetLabel: app
+{{- end }}

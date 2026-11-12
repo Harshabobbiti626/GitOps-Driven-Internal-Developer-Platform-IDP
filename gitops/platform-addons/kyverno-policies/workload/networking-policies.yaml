@@ -1,0 +1,68 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-raw-loadbalancer
+  annotations:
+    policies.kyverno.io/title: Disallow Raw LoadBalancer Services
+    policies.kyverno.io/category: Networking Guardrails
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Workload namespaces must expose HTTP/gRPC endpoints via the shared Gateway API
+      (HTTPRoute) rather than provisioning unapproved cloud LoadBalancers.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: block-loadbalancer-service
+      match:
+        any:
+          - resources:
+              kinds:
+                - Service
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - gateway-system
+                - cilium-secrets
+      validate:
+        message: "Service type LoadBalancer is prohibited. Use ClusterIP with an HTTPRoute attached to platform-gateway."
+        pattern:
+          spec:
+            type: "!LoadBalancer"
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-host-network
+  annotations:
+    policies.kyverno.io/title: Disallow HostNetwork and HostPort
+    policies.kyverno.io/category: Networking Guardrails
+    policies.kyverno.io/severity: high
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: block-host-network
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - monitoring
+                - gateway-system
+      validate:
+        message: "Using hostNetwork or hostPort is prohibited in workload namespaces."
+        pattern:
+          spec:
+            =(hostNetwork): false
+            containers:
+              - =(ports):
+                  - =(hostPort): 0
+

@@ -1,0 +1,42 @@
+{{- if eq .Values.networking.exposureTier "edge-public" }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ include "golden-service.fullname" . }}
+  labels:
+    {{- include "golden-service.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ .Values.networking.gateway.name }}
+      namespace: {{ .Values.networking.gateway.namespace }}
+  hostnames:
+    {{- toYaml .Values.networking.gateway.hostnames | nindent 4 }}
+  rules:
+    {{- if .Values.networking.gateway.enableCanaryHeaderRouting }}
+    # Dark-launch route: allows internal QA / synthetic probes to hit canary deterministically via header
+    - matches:
+        - path:
+            type: PathPrefix
+            value: {{ .Values.networking.gateway.pathPrefix | quote }}
+          headers:
+            - type: Exact
+              name: X-Canary
+              value: "true"
+      backendRefs:
+        - name: {{ include "golden-service.fullname" . }}-canary
+          port: {{ .Values.service.port }}
+    {{- end }}
+    # Primary production route: Argo Rollouts dynamically mutates weights between stable and canary
+    - matches:
+        - path:
+            type: PathPrefix
+            value: {{ .Values.networking.gateway.pathPrefix | quote }}
+      backendRefs:
+        - name: {{ include "golden-service.fullname" . }}-stable
+          port: {{ .Values.service.port }}
+          weight: 100
+        - name: {{ include "golden-service.fullname" . }}-canary
+          port: {{ .Values.service.port }}
+          weight: 0
+{{- end }}
+

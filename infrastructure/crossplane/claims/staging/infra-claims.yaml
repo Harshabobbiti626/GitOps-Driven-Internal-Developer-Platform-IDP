@@ -1,0 +1,34 @@
+apiVersion: platform.idp.io/v1alpha1
+kind: NetworkFabric
+metadata:
+  name: staging-network-fabric
+  namespace: platform-infra
+spec:
+  parameters:
+    environment: staging
+    vpcCidr: 10.20.0.0/16
+    availabilityZones:
+      - us-east-1a
+      - us-east-1b
+    clusterName: idp-staging
+    enableFlowLogs: true
+  writeConnectionSecretToRef:
+    name: staging-network-fabric-outputs
+---
+apiVersion: platform.idp.io/v1alpha1
+kind: ServiceDatabase
+metadata:
+  name: payments-edge-staging-db
+  namespace: payments
+spec:
+  parameters:
+    serviceName: payments-edge
+    environment: staging
+    # vpcId & isolatedSubnetIds omitted -> resolved dynamically from XNetworkFabric AWS tags
+    allowedCidrBlocks:
+      - 10.20.0.0/16
+    sizeTier: small
+    storageGb: 30
+    deletionProtection: false
+  writeConnectionSecretToRef:
+    name: payments-edge-db-conn

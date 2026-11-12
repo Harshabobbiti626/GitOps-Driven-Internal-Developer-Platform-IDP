@@ -1,0 +1,51 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "golden-service.fullname" . }}-stable
+  labels:
+    {{- include "golden-service.labels" . | nindent 4 }}
+    role: stable
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "golden-service.selectorLabels" . | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "golden-service.fullname" . }}-canary
+  labels:
+    {{- include "golden-service.labels" . | nindent 4 }}
+    role: canary
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "golden-service.selectorLabels" . | nindent 4 }}
+---
+# Dedicated metrics Service prevents Prometheus ServiceMonitor from double-scraping stable+canary Services
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "golden-service.fullname" . }}-metrics
+  labels:
+    {{- include "golden-service.labels" . | nindent 4 }}
+    platform.idp.io/metrics-target: "true"
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.service.metricsPort }}
+      targetPort: http
+      protocol: TCP
+      name: metrics
+  selector:
+    {{- include "golden-service.selectorLabels" . | nindent 4 }}

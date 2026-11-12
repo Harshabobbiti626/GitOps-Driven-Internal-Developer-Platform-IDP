@@ -1,0 +1,64 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: CompositeResourceDefinition
+metadata:
+  name: xnetworkfabrics.platform.idp.io
+spec:
+  group: platform.idp.io
+  names:
+    kind: XNetworkFabric
+    plural: xnetworkfabrics
+  claimNames:
+    kind: NetworkFabric
+    plural: networkfabrics
+  connectionSecretKeys:
+    - vpc_id
+    - vpc_cidr
+    - public_subnet_ids
+    - private_subnet_ids
+    - isolated_db_subnet_ids
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required:
+                - parameters
+              properties:
+                parameters:
+                  type: object
+                  required:
+                    - environment
+                    - vpcCidr
+                    - availabilityZones
+                    - clusterName
+                  properties:
+                    environment:
+                      type: string
+                      enum: ["staging", "production"]
+                    vpcCidr:
+                      type: string
+                      pattern: '^([0-9]{1,3}\.){3}[0-9]{1,3}/(16|18|20)$'
+                    availabilityZones:
+                      type: array
+                      minItems: 2
+                      items:
+                        type: string
+                    clusterName:
+                      type: string
+                      minLength: 3
+                    enableFlowLogs:
+                      type: boolean
+                      default: true
+            status:
+              type: object
+              properties:
+                vpcId:
+                  type: string
+                ready:
+                  type: boolean
+

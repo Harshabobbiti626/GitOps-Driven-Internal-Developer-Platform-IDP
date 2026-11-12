@@ -1,0 +1,20 @@
+# Argo Rollouts Helm Values with Kubernetes Gateway API Traffic Router Plugin
+installCRDs: true
+
+controller:
+  replicas: 2
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+      additionalLabels:
+        release: prometheus
+  trafficRouterPlugins:
+    trafficRouterPlugins: |-
+      - name: argoproj-labs/gatewayAPI
+        location: "https://github.com/argoproj-labs/rollouts-plugin-trafficrouter-gatewayapi/releases/download/v0.5.0/gatewayapi-plugin-linux-amd64"
+        sha256: "e73f9e536ec0c25011a4f78c5d999ebca02e9e9643d8a3f90b4f511622854266"
+
+dashboard:
+  enabled: true
+

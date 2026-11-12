@@ -1,0 +1,16 @@
+apiVersion: v2
+name: golden-service
+description: Production Golden Path microservice chart with Cilium Zero-Trust policies, Kubernetes Gateway API routing, and Argo Rollouts canary SLO gates.
+type: application
+version: 1.2.0
+appVersion: "1.0.0"
+keywords:
+  - idp
+  - cilium
+  - gateway-api
+  - argo-rollouts
+  - zero-trust
+maintainers:
+  - name: Platform Engineering
+    email: platform-netops@idp.example.com
+

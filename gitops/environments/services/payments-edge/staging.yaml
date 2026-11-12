@@ -1,0 +1,53 @@
+# Staging overrides for payments-edge
+replicaCount: 2
+
+image:
+  repository: ghcr.io/platform-idp/payments-edge
+  tag: "1.0.0"
+
+networking:
+  exposureTier: edge-public
+  gateway:
+    name: platform-gateway
+    namespace: gateway-system
+    hostnames:
+      - payments.staging.idp.local
+    pathPrefix: /api/v1/payments
+    enableCanaryHeaderRouting: true
+  zeroTrust:
+    enabled: true
+    allowedIngressServices:
+      - namespace: checkout
+        appLabel: checkout-api
+        port: 8080
+        httpRules:
+          - method: POST
+            path: /api/v1/payments/quote
+    allowedEgressFQDNs:
+      - api.sandbox.stripe.com
+
+rollout:
+  enabled: true
+  analysis:
+    enabled: true
+    successRateThreshold: "0.98"
+    p99LatencyMsThreshold: "350"
+    hubbleDropRateThreshold: "1.0"
+    interval: 20s
+    count: 2
+  steps:
+    - setWeight: 20
+    - pause:
+        duration: 20s
+    - analysis: {}
+    - setWeight: 60
+    - pause:
+        duration: 20s
+    - analysis: {}
+
+autoscaling:
+  enabled: false
+
+podDisruptionBudget:
+  enabled: false
+

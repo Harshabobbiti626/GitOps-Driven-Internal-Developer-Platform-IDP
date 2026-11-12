@@ -1,0 +1,65 @@
+# Production overrides for payments-edge (Strict SLOs, HPA, PDB, Zero-Trust)
+replicaCount: 3
+
+image:
+  repository: ghcr.io/platform-idp/payments-edge
+  tag: "1.0.0"
+
+networking:
+  exposureTier: edge-public
+  gateway:
+    name: platform-gateway
+    namespace: gateway-system
+    hostnames:
+      - payments.prod.idp.io
+    pathPrefix: /api/v1/payments
+    enableCanaryHeaderRouting: true
+  zeroTrust:
+    enabled: true
+    allowedIngressServices:
+      - namespace: checkout
+        appLabel: checkout-api
+        port: 8080
+        httpRules:
+          - method: POST
+            path: /api/v1/payments/quote
+    allowedEgressServices:
+      - namespace: payments
+        appLabel: ledger-pg-proxy
+        port: 5432
+    allowedEgressFQDNs:
+      - api.stripe.com
+
+rollout:
+  enabled: true
+  analysis:
+    enabled: true
+    successRateThreshold: "0.995"
+    p99LatencyMsThreshold: "200"
+    hubbleDropRateThreshold: "0.2"
+    interval: 30s
+    count: 3
+  steps:
+    - setWeight: 10
+    - pause:
+        duration: 2m
+    - analysis: {}
+    - setWeight: 35
+    - pause:
+        duration: 3m
+    - analysis: {}
+    - setWeight: 70
+    - pause:
+        duration: 3m
+    - analysis: {}
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 20
+  targetCPUUtilizationPercentage: 65
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 2
+

@@ -1,0 +1,60 @@
+{{- if and .Values.rollout.enabled .Values.rollout.analysis.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ include "golden-service.fullname" . }}-slo-gate
+  labels:
+    {{- include "golden-service.labels" . | nindent 4 }}
+spec:
+  args:
+    - name: service-name
+    - name: namespace
+  metrics:
+    # 1. Application L7 Success Rate (non-5xx ratio >= 99%)
+    - name: http-success-rate
+      interval: {{ .Values.rollout.analysis.interval }}
+      count: {{ .Values.rollout.analysis.count }}
+      successCondition: result[0] >= {{ .Values.rollout.analysis.successRateThreshold }}
+      failureLimit: 1
+      provider:
+        prometheus:
+          address: {{ .Values.observability.prometheusUrl }}
+          query: |
+            (
+              sum(rate(http_requests_total{app="{{`{{args.service-name}}`}}",role="canary",status!~"5.."}[1m]))
+              /
+              sum(rate(http_requests_total{app="{{`{{args.service-name}}`}}",role="canary"}[1m]))
+            ) or vector(1)
+
+    # 2. Application Tail Latency (p99 <= threshold ms)
+    - name: http-p99-latency-ms
+      interval: {{ .Values.rollout.analysis.interval }}
+      count: {{ .Values.rollout.analysis.count }}
+      successCondition: result[0] <= {{ .Values.rollout.analysis.p99LatencyMsThreshold }}
+      failureLimit: 1
+      provider:
+        prometheus:
+          address: {{ .Values.observability.prometheusUrl }}
+          query: |
+            (
+              histogram_quantile(
+                0.99,
+                sum(rate(http_request_duration_seconds_bucket{app="{{`{{args.service-name}}`}}",role="canary"}[1m])) by (le)
+              ) * 1000
+            ) or vector(0)
+
+    # 3. Cilium Hubble eBPF Network Drop Rate (catches L3/L4/L7 policy drops or DNS/TCP anomalies)
+    - name: cilium-hubble-drop-rate
+      interval: {{ .Values.rollout.analysis.interval }}
+      count: {{ .Values.rollout.analysis.count }}
+      successCondition: result[0] <= {{ .Values.rollout.analysis.hubbleDropRateThreshold }}
+      failureLimit: 1
+      provider:
+        prometheus:
+          address: {{ .Values.observability.prometheusUrl }}
+          query: |
+            sum(
+              rate(hubble_drop_total{destination_namespace="{{`{{args.namespace}}`}}",destination_workload=~"{{`{{args.service-name}}`}}.*"}[1m])
+            ) or vector(0)
+{{- end }}
+

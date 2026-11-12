@@ -1,0 +1,35 @@
+apiVersion: platform.idp.io/v1alpha1
+kind: NetworkFabric
+metadata:
+  name: production-network-fabric
+  namespace: platform-infra
+spec:
+  parameters:
+    environment: production
+    vpcCidr: 10.30.0.0/16
+    availabilityZones:
+      - us-east-1a
+      - us-east-1b
+      - us-east-1c
+    clusterName: idp-production
+    enableFlowLogs: true
+  writeConnectionSecretToRef:
+    name: production-network-fabric-outputs
+---
+apiVersion: platform.idp.io/v1alpha1
+kind: ServiceDatabase
+metadata:
+  name: payments-edge-prod-db
+  namespace: payments
+spec:
+  parameters:
+    serviceName: payments-edge
+    environment: production
+    # vpcId & isolatedSubnetIds omitted -> resolved dynamically from XNetworkFabric AWS tags
+    allowedCidrBlocks:
+      - 10.30.0.0/16
+    sizeTier: medium
+    storageGb: 100
+    deletionProtection: true
+  writeConnectionSecretToRef:
+    name: payments-edge-db-conn

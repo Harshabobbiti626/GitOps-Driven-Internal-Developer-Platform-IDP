@@ -1,0 +1,6 @@
+{
+  "serviceName": "${{ values.serviceName }}",
+  "namespace": "${{ values.namespace }}",
+  "owner": "${{ values.owner }}"
+}
+
